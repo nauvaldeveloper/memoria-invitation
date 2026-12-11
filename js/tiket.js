@@ -1,17 +1,14 @@
 // ==========================================
 // HALAMAN TIKET
-// - Tiket tamu: hanya tiket QR milik tamu itu.
-// - Tiket pendaftar: tiket QR, daftar teman (kirim/hapus/tambah), dan ubah kehadiran.
-//   Token di URL sekaligus menjadi kunci untuk mengelola semua itu.
+// - Tiket pendaftar: tiket QR dan ubah kehadiran. Token di URL sekaligus menjadi kuncinya.
+// - Tiket tamu lama (fitur ajak teman sudah ditiadakan) tetap bisa dibuka.
 // ==========================================
 
 const params = new URLSearchParams(window.location.search);
 const token = params.get('t');
 const state = params.get('s');
-const rejected = Number(params.get('r')) || 0;
 const eventRows = getEventRows();
 let firstRender = true;
-let addGuestFields = null;
 
 const show = (id) => {
   ['loadingState', 'errorState', 'ticketState'].forEach((name) => {
@@ -39,8 +36,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     show('errorState');
     return;
   }
-  setupManager();
-  setupGuestModal();
+  setupAttendance();
   await refresh();
 });
 
@@ -78,7 +74,6 @@ function render(ticket) {
   const declined = !isGuestTicket && ticket.kehadiran === 'tidak';
 
   document.getElementById('declinedPanel').classList.toggle('hidden', !declined);
-  document.getElementById('guestManager').classList.toggle('hidden', isGuestTicket || declined);
   document.getElementById('cancelPanel').classList.toggle('hidden', isGuestTicket || declined || ticket.checkedIn);
 
   if (isGuestTicket) {
@@ -105,271 +100,47 @@ function render(ticket) {
     checkedIn: ticket.checkedIn,
     fileName: `tiket-memoria-${ticket.nim}`
   }));
-  renderGuests(ticket);
 }
 
 function showBanners(ticket) {
   const banner = document.getElementById('statusBanner');
-  const guests = (ticket.guests || []).length;
   let text = '';
   if (state === 'exists') {
-    text = 'Kamu sudah terdaftar. Di sini kamu bisa melihat tiket, mengajak teman, atau mengubah kehadiran.';
+    text = 'Kamu sudah terdaftar. Di sini kamu bisa melihat tiket atau mengubah kehadiran.';
   } else if (state === 'new') {
-    text = guests ? 'Pendaftaran berhasil! Simpan tiketmu, lalu kirim tiket ke tiap temanmu di bawah.' : 'Pendaftaran berhasil! Simpan tiketmu ya.';
+    text = 'Pendaftaran berhasil! Simpan tiketmu ya.';
   }
   if (text) {
     banner.textContent = text;
     banner.classList.remove('hidden');
   }
-  if (rejected) {
-    setGuestBanner('warn', `${rejected} teman belum bisa didaftarkan karena kuota tamu sudah penuh.`);
-  }
 }
 
-function setGuestBanner(type, text) {
-  const el = document.getElementById('guestBanner');
+function setNoticeBanner(type, text) {
+  const el = document.getElementById('noticeBanner');
   el.textContent = text;
   el.className = type === 'ok'
     ? 'mb-4 px-4 py-3 rounded-xl border border-green-500/40 bg-green-500/10 text-center text-sm text-green-300'
     : 'mb-4 px-4 py-3 rounded-xl border border-yellow-500/40 bg-yellow-500/10 text-center text-sm text-yellow-200';
 }
 
-// ---------- DAFTAR TEMAN ----------
+// ---------- KEHADIRAN ----------
 
-function renderGuests(ticket) {
-  const guests = ticket.guests || [];
-  const rows = document.getElementById('guestRows');
-  document.getElementById('guestCount').textContent = guests.length ? `${guests.length} orang` : '';
-  document.getElementById('guestEmpty').classList.toggle('hidden', guests.length > 0);
-
-  rows.replaceChildren(...guests.map((guest) => {
-    const row = document.createElement('div');
-    row.className = 'rounded-xl border border-memoria-gold/20 bg-memoria-velvet/20 p-4';
-    row.dataset.guestId = guest.id;
-
-    const top = document.createElement('div');
-    top.className = 'flex items-start justify-between gap-3';
-    const info = document.createElement('div');
-    info.className = 'min-w-0';
-    const name = document.createElement('p');
-    name.className = 'font-semibold text-memoria-gold-light break-words';
-    name.textContent = guest.nama;
-    const meta = document.createElement('p');
-    meta.className = 'text-xs text-gray-400 mt-0.5';
-    meta.textContent = guestMeta(guest);
-    info.append(name, meta);
-    top.appendChild(info);
-    if (guest.checkedIn) {
-      const badge = document.createElement('span');
-      badge.className = 'shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-lg border text-green-400 bg-green-500/10 border-green-500/30';
-      badge.textContent = 'Sudah check-in';
-      top.appendChild(badge);
-    }
-
-    const actions = document.createElement('div');
-    actions.className = 'grid grid-cols-3 gap-2 mt-3';
-    const view = document.createElement('button');
-    view.type = 'button';
-    view.dataset.action = 'view';
-    view.className = 'py-2 text-xs font-semibold rounded-lg border border-memoria-gold/50 text-memoria-gold hover:bg-memoria-gold hover:text-black transition-colors';
-    view.textContent = 'Lihat tiket';
-    view.addEventListener('click', () => openGuestModal(guest, ticket.nama, view));
-    const send = document.createElement('button');
-    send.type = 'button';
-    send.dataset.action = 'send';
-    send.className = 'py-2 text-xs font-bold rounded-lg bg-memoria-gold text-black hover:bg-yellow-500 transition-colors';
-    send.textContent = 'Kirim';
-    send.addEventListener('click', () => shareGuest(guest));
-    actions.append(view, send);
-
-    if (!guest.checkedIn) {
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.dataset.action = 'remove';
-      remove.className = 'py-2 text-xs font-semibold rounded-lg border border-white/15 text-gray-300 hover:border-red-400 hover:text-red-300 transition-colors disabled:opacity-50';
-      remove.textContent = 'Hapus';
-      remove.addEventListener('click', () => removeGuest(guest, remove));
-      actions.appendChild(remove);
-    }
-
-    row.append(top, actions);
-    return row;
-  }));
-}
-
-// ---------- POPUP TIKET TEMAN ----------
-
-let modalGuest = null;
-let modalTrigger = null;
-
-function openGuestModal(guest, hostName, trigger) {
-  modalGuest = guest;
-  modalTrigger = trigger;
-  const body = document.getElementById('guestModalBody');
-  body.replaceChildren(createTicketCard({
-    token: guest.token,
-    nama: guest.nama,
-    meta: guestMeta(guest),
-    guestOf: hostName,
-    checkedIn: guest.checkedIn,
-    fileName: `tiket-memoria-tamu-${slugify(guest.nama)}`
-  }, 'Modal'));
-  document.getElementById('guestModalSendBtn').textContent = `Kirim tiket ke ${guest.nama}`;
-  document.getElementById('guestModalFeedback').classList.add('hidden');
-
-  const modal = document.getElementById('guestModal');
-  modal.classList.remove('hidden');
-  modal.scrollTop = 0;
-  document.body.classList.add('overflow-hidden');
-  document.getElementById('closeGuestModalBtn').focus();
-}
-
-function closeGuestModal() {
-  const modal = document.getElementById('guestModal');
-  if (modal.classList.contains('hidden')) return;
-  modal.classList.add('hidden');
-  document.body.classList.remove('overflow-hidden');
-  document.getElementById('guestModalBody').replaceChildren();
-  modalGuest = null;
-  if (modalTrigger && document.body.contains(modalTrigger)) modalTrigger.focus();
-  modalTrigger = null;
-}
-
-function setupGuestModal() {
-  document.getElementById('closeGuestModalBtn').addEventListener('click', closeGuestModal);
-  document.getElementById('closeGuestModalBottomBtn').addEventListener('click', closeGuestModal);
-  // Klik di area gelap di luar tiket juga menutup popup.
-  document.getElementById('guestModalBackdrop').addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) closeGuestModal();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeGuestModal();
-  });
-  document.getElementById('guestModalSendBtn').addEventListener('click', () => {
-    if (modalGuest) shareGuest(modalGuest, document.getElementById('guestModalFeedback'));
-  });
-}
-
-function guestFeedback(text, isError) {
-  const el = document.getElementById('guestFeedback');
-  el.textContent = text;
-  el.className = `text-center text-sm mt-3 ${isError ? 'text-red-400' : 'text-green-400'}`;
-}
-
-// target: elemen pesan (opsional). Default: pesan di bawah daftar teman.
-async function shareGuest(guest, target) {
-  const url = `${window.location.origin}${window.location.pathname}?t=${encodeURIComponent(guest.token)}`;
-  const text = `Hai ${guest.nama}, ini tiketmu untuk Memoria. Tunjukkan QR-nya ke panitia di pintu masuk ya!`;
-  const say = (message) => {
-    if (!target) return guestFeedback(message, false);
-    target.textContent = message;
-    target.className = 'text-center text-xs mt-3 text-green-400';
-  };
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: 'Tiket Memoria', text, url });
-      return;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-    }
-  }
-  try {
-    await navigator.clipboard.writeText(`${text} ${url}`);
-    say(`Link tiket ${guest.nama} sudah disalin. Tempel di chat untuk mengirimnya.`);
-  } catch (err) {
-    say(`Salin link ini untuk ${guest.nama}: ${url}`);
-  }
-}
-
-async function removeGuest(guest, button) {
-  if (!window.confirm(`Hapus ${guest.nama} dari daftar teman? Tiketnya tidak bisa dipakai lagi.`)) return;
-  button.disabled = true;
-  try {
-    const result = await callApi({ action: 'guest_remove', guestId: guest.id });
-    if (result.status === 'ok') {
-      guestFeedback(`${guest.nama} sudah dihapus.`, false);
-    } else if (result.status === 'locked') {
-      guestFeedback(`${guest.nama} sudah check-in, jadi tidak bisa dihapus.`, true);
-    } else {
-      guestFeedback(result.message || 'Gagal menghapus, coba lagi.', true);
-    }
-  } catch (err) {
-    console.error('Gagal menghapus teman', err);
-    guestFeedback('Koneksi gagal, coba lagi.', true);
-  }
-  await refresh();
-}
-
-// ---------- TAMBAH TEMAN & KEHADIRAN ----------
-
-function setupManager() {
-  const form = document.getElementById('addGuestForm');
-  const openBtn = document.getElementById('openAddGuestBtn');
-  const error = document.getElementById('addGuestError');
-  const save = document.getElementById('saveGuestBtn');
-  addGuestFields = window.GuestFields(document.getElementById('addGuestList'), document.getElementById('addGuestMoreBtn'));
-
-  const closeForm = () => {
-    form.classList.add('hidden');
-    openBtn.classList.remove('hidden');
-    addGuestFields.reset();
-    error.textContent = '';
-  };
-
-  openBtn.addEventListener('click', () => {
-    form.classList.remove('hidden');
-    openBtn.classList.add('hidden');
-    form.querySelector('input').focus();
-  });
-  document.getElementById('cancelAddGuestBtn').addEventListener('click', closeForm);
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const message = addGuestFields.validate();
-    if (message) {
-      error.textContent = message;
-      return;
-    }
-    error.textContent = '';
-    save.disabled = true;
-    save.textContent = 'Menyimpan...';
-    try {
-      const result = await callApi({ action: 'guest_add', teman: addGuestFields.values() });
-      if (result.status === 'ok') {
-        closeForm();
-        const parts = [];
-        if (result.guestsAdded) parts.push(`${result.guestsAdded} teman berhasil ditambahkan.`);
-        if (!result.guestsAdded && !result.guestsRejected) parts.push('Teman dengan nama itu sudah ada di daftar.');
-        if (result.guestsRejected) parts.push(`${result.guestsRejected} teman belum bisa ditambahkan karena kuota tamu penuh.`);
-        guestFeedback(parts.join(' '), !result.guestsAdded);
-        await refresh();
-      } else if (result.status === 'not_attending') {
-        error.textContent = 'Kehadiranmu tercatat tidak hadir. Ubah kehadiran dulu.';
-      } else {
-        error.textContent = result.message || 'Gagal menyimpan, coba lagi.';
-      }
-    } catch (err) {
-      console.error('Gagal menambah teman', err);
-      error.textContent = 'Koneksi gagal, coba lagi.';
-    }
-    save.disabled = false;
-    save.textContent = 'Simpan';
-  });
-
+function setupAttendance() {
   const setAttendance = async (kehadiran, button) => {
     button.disabled = true;
     try {
       const result = await callApi({ action: 'attendance', kehadiran });
       if (result.status === 'ok') {
-        setGuestBanner('ok', kehadiran === 'hadir' ? 'Kehadiranmu sudah diubah menjadi hadir. Tiket QR-mu aktif lagi.' : 'Kehadiranmu sudah dibatalkan. Kamu bisa mengubahnya lagi kapan saja sebelum acara.');
+        setNoticeBanner('ok', kehadiran === 'hadir' ? 'Kehadiranmu sudah diubah menjadi hadir. Tiket QR-mu aktif lagi.' : 'Kehadiranmu sudah dibatalkan. Kamu bisa mengubahnya lagi kapan saja sebelum acara.');
       } else if (result.status === 'locked') {
-        setGuestBanner('warn', 'Kamu sudah check-in, jadi kehadiran tidak bisa diubah.');
+        setNoticeBanner('warn', 'Kamu sudah check-in, jadi kehadiran tidak bisa diubah.');
       } else {
-        setGuestBanner('warn', result.message || 'Gagal mengubah kehadiran, coba lagi.');
+        setNoticeBanner('warn', result.message || 'Gagal mengubah kehadiran, coba lagi.');
       }
     } catch (err) {
       console.error('Gagal mengubah kehadiran', err);
-      setGuestBanner('warn', 'Koneksi gagal, coba lagi.');
+      setNoticeBanner('warn', 'Koneksi gagal, coba lagi.');
     }
     button.disabled = false;
     await refresh();
@@ -377,7 +148,7 @@ function setupManager() {
 
   document.getElementById('attendBtn').addEventListener('click', (e) => setAttendance('hadir', e.currentTarget));
   document.getElementById('cancelAttendBtn').addEventListener('click', (e) => {
-    if (!window.confirm('Batalkan kehadiranmu? Tiket teman yang belum check-in juga ikut tidak berlaku.')) return;
+    if (!window.confirm('Batalkan kehadiranmu? Tiket QR-mu tidak berlaku sampai kamu mengubahnya lagi.')) return;
     setAttendance('tidak', e.currentTarget);
   });
 }

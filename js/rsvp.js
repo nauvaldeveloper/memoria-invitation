@@ -11,7 +11,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let toastTimer;
 
   function showToast(message, isError = false) {
-    toastMsg.textContent = message;
+    // Ikon di kiri sudah menandai berhasil/gagal, jadi simbol di awal pesan dibuang.
+    toastMsg.textContent = message.replace(/^[✓⚠]️?\s*/, '');
+    const icon = document.getElementById('toastIcon');
+    if (icon) icon.querySelector('path').setAttribute('d', isError ? 'M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z' : 'M5 13l4 4L19 7');
 
     if (isError) {
       toast.classList.remove('border-memoria-gold', 'text-memoria-gold-light', 'shadow-[0_10px_40px_rgba(212,175,55,0.4)]');
@@ -31,27 +34,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 4500);
   }
 
-  // state: new (baru daftar) atau exists (NIM sudah terdaftar). rejected: jumlah teman yang tertolak kuota.
-  function goToTicket(token, state, rejected) {
-    const extra = rejected ? `&r=${encodeURIComponent(rejected)}` : '';
-    window.location.href = `tiket.html?t=${encodeURIComponent(token)}&s=${state}${extra}`;
+  // state: new (baru daftar) atau exists (NIM sudah terdaftar).
+  function goToTicket(token, state) {
+    window.location.href = `tiket.html?t=${encodeURIComponent(token)}&s=${state}`;
   }
-
-  // --- AJAK TEMAN (tanpa batas) ---
-  const guestSection = document.getElementById('guestSection');
-  const guestFields = document.getElementById('guestFields');
-  const ajakTeman = document.getElementById('ajakTeman');
-  const guests = window.GuestFields(document.getElementById('guestList'), document.getElementById('addGuestBtn'));
-
-  function updateGuestForm() {
-    const hadir = form.kehadiran.value === 'hadir';
-    guestSection.classList.toggle('hidden', !hadir);
-    guestFields.classList.toggle('hidden', !(hadir && ajakTeman.checked));
-  }
-
-  form.kehadiran.addEventListener('change', updateGuestForm);
-  ajakTeman.addEventListener('change', updateGuestForm);
-  form.addEventListener('reset', () => setTimeout(() => { guests.reset(); updateGuestForm(); }, 0));
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -76,15 +62,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    if (formData.kehadiran === 'hadir' && ajakTeman.checked) {
-      const error = guests.validate();
-      if (error) {
-        showToast('⚠ ' + error, true);
-        return;
-      }
-      formData.teman = guests.values();
-    }
-
     const originalBtnHTML = submitBtn.innerHTML;
     submitBtn.disabled = true;
     submitBtn.innerHTML = `
@@ -103,7 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (result.status !== 'ok') {
         showToast('⚠ ' + (result.message || 'Gagal mengirim, coba lagi.'), true);
       } else if (result.result === 'registered') {
-        goToTicket(result.token, 'new', result.guestsRejected);
+        goToTicket(result.token, 'new');
       } else if (result.result === 'exists') {
         // NIM sudah terdaftar: data tidak diubah, langsung ke halaman tiket (Cek Tiket).
         goToTicket(result.token, 'exists');

@@ -151,43 +151,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // --- 4. CAROUSEL DRESS CODE ---
-  const dressCarousel = document.getElementById('dressCarousel');
-  const dressPrev = document.getElementById('dressPrev');
-  const dressNext = document.getElementById('dressNext');
-  const dressCount = document.getElementById('dressCount');
-
-  if (dressCarousel && dressPrev && dressNext && dressCount) {
-    const cards = dressCarousel.children;
-
-    const getLayout = () => {
-      const gap = parseFloat(getComputedStyle(dressCarousel).columnGap) || 0;
-      const step = cards[0].getBoundingClientRect().width + gap;
-      return { gap, step, visible: Math.max(1, Math.round((dressCarousel.clientWidth + gap) / step)) };
-    };
-
-    const updateDressNav = () => {
-      const { step, visible } = getLayout();
-      const first = Math.round(dressCarousel.scrollLeft / step);
-      const last = Math.min(cards.length, first + visible);
-      dressCount.textContent = `${first + 1}–${last} dari ${cards.length}`;
-      dressPrev.disabled = dressCarousel.scrollLeft <= 1;
-      dressNext.disabled = dressCarousel.scrollLeft + dressCarousel.clientWidth >= dressCarousel.scrollWidth - 1;
-    };
-
-    const slideDress = (direction) => {
-      const { gap } = getLayout();
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      dressCarousel.scrollBy({ left: direction * (dressCarousel.clientWidth + gap), behavior: reduceMotion ? 'auto' : 'smooth' });
-    };
-
-    dressPrev.addEventListener('click', () => slideDress(-1));
-    dressNext.addEventListener('click', () => slideDress(1));
-    dressCarousel.addEventListener('scroll', updateDressNav, { passive: true });
-    window.addEventListener('resize', updateDressNav);
-    updateDressNav();
-  }
-
   // --- 5. COUNTDOWN TIMER ---
   // Jam mulai dan selesai acara diatur di js/config.js
   const eventStart = new Date(EVENT_INFO.mulai).getTime();
@@ -222,7 +185,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       if (now >= eventStart) {
-        showStatus('Acara Sedang Berlangsung', 'Sampai jumpa di Aula FEB, Telkom University!');
+        showStatus('Acara Sedang Berlangsung', 'Sampai jumpa di Gedung FIT, Telkom University!');
         return;
       }
 

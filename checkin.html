@@ -127,25 +127,6 @@
         <h2 id="manualTitle" class="text-lg font-semibold mb-1">Daftar Manual</h2>
         <p class="text-sm text-gray-400 mb-4">Untuk peserta yang belum daftar. Peserta langsung tercatat hadir.</p>
 
-        <div id="manualModes" class="grid grid-cols-2 gap-2 p-1 mb-5 rounded-xl bg-neutral-900 border border-white/10" role="group" aria-label="Jenis peserta">
-          <button type="button" data-mode="mahasiswa" class="py-2 rounded-lg text-sm font-semibold transition-colors">Mahasiswa</button>
-          <button type="button" data-mode="tamu" class="py-2 rounded-lg text-sm font-semibold transition-colors">Tamu (teman)</button>
-        </div>
-
-        <form id="guestForm" class="hidden space-y-4" novalidate>
-          <div>
-            <label for="guestHost" class="block text-sm font-medium text-gray-300 mb-1.5">NIM pengundang</label>
-            <input type="text" id="guestHost" inputmode="numeric" autocomplete="off" placeholder="NIM mahasiswa yang mengajak" class="field">
-            <p id="guestHostInfo" class="text-xs text-gray-400 mt-1.5 min-h-[1rem]"></p>
-          </div>
-          <div>
-            <label for="guestNama" class="block text-sm font-medium text-gray-300 mb-1.5">Nama lengkap tamu</label>
-            <input type="text" id="guestNama" autocomplete="off" maxlength="100" placeholder="Sesuai kartu identitas" class="field">
-          </div>
-          <p id="guestError" class="text-sm text-red-400 min-h-[1.25rem]" role="alert"></p>
-          <button id="guestSubmit" type="submit" class="w-full py-3 bg-memoria-gold text-black font-bold rounded-xl hover:bg-yellow-500 transition-colors disabled:opacity-60">Daftarkan Tamu &amp; Check-In</button>
-        </form>
-
         <form id="manualForm" class="space-y-4" novalidate>
           <div>
             <label for="manualNim" class="block text-sm font-medium text-gray-300 mb-1.5">NIM</label>
@@ -161,8 +142,8 @@
           </div>
           <div>
             <label for="manualJurusan" class="block text-sm font-medium text-gray-300 mb-1.5">Jurusan</label>
-            <input type="text" id="manualJurusan" value="D4 SISTEM INFORMASI KOTA CERDAS" readonly class="field text-sm sm:text-base text-gray-400 bg-white/5 cursor-not-allowed">
-            <p class="text-xs text-gray-500 mt-1.5">Pendaftar khusus mahasiswa SIKC. Teman dari luar SIKC didaftarkan di tab Tamu.</p>
+            <input type="text" id="manualJurusan" autocomplete="off" maxlength="100" placeholder="Contoh: S1 Teknik Informatika" class="field">
+            <p class="text-xs text-gray-500 mt-1.5">Khusus mahasiswa (semua jurusan) yang punya NIM.</p>
           </div>
           <p id="manualError" class="text-sm text-red-400 min-h-[1.25rem]" role="alert"></p>
           <button id="manualSubmit" type="submit" class="w-full py-3 bg-memoria-gold text-black font-bold rounded-xl hover:bg-yellow-500 transition-colors disabled:opacity-60">Daftar &amp; Check-In</button>
@@ -188,14 +169,8 @@
           <button type="button" data-filter="belum" class="shrink-0 px-3.5 py-1.5 rounded-full border text-sm font-semibold transition-colors">Belum hadir <span data-count></span></button>
           <button type="button" data-filter="tidak" class="shrink-0 px-3.5 py-1.5 rounded-full border text-sm font-semibold transition-colors">RSVP tidak hadir <span data-count></span></button>
         </div>
-        <div id="kategoriFilters" class="flex gap-2 mb-3" role="group" aria-label="Filter kategori peserta">
-          <button type="button" data-kategori="semua" class="px-3 py-1 rounded-lg border text-xs font-semibold transition-colors">Semua kategori</button>
-          <button type="button" data-kategori="Mahasiswa" class="px-3 py-1 rounded-lg border text-xs font-semibold transition-colors">Mahasiswa <span data-count></span></button>
-          <button type="button" data-kategori="Tamu" class="px-3 py-1 rounded-lg border text-xs font-semibold transition-colors">Tamu <span data-count></span></button>
-        </div>
-
         <label for="listSearch" class="sr-only">Saring peserta</label>
-        <input type="search" id="listSearch" autocomplete="off" placeholder="Saring nama, NIM, jurusan, atau pengundang" class="field mb-3">
+        <input type="search" id="listSearch" autocomplete="off" placeholder="Saring nama, NIM, atau jurusan" class="field mb-3">
         <p id="exportError" class="hidden text-sm text-red-400 mb-3" role="alert">Gagal membuat file. Cek koneksi internet, lalu coba lagi.</p>
         <div id="participantList" class="space-y-2"></div>
       </section>

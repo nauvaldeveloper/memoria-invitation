@@ -8,15 +8,14 @@
  * A Timestamp | B NIM | C Nama | D Angkatan | E Kehadiran | F Pesan | G Status Check-In | H Token
  * I Sumber | J Jurusan | K Kategori | L Pengundang (NIM) | M Asal | N Instansi | O ID Tamu
  *
- * Kategori "Mahasiswa" = pendaftar ber-NIM, selalu jurusan D4 SIKC. Kategori "Tamu" = teman yang diajak
- * (tanpa batas per NIM, cukup nama), kolom NIM-nya kosong, NIM pengundangnya di kolom L,
- * dan tiap tamu punya ID sendiri di kolom O. Kolom M (Asal) dan N (Instansi) saat ini tidak diisi.
+ * Undangan khusus mahasiswa: kategori "Mahasiswa" = pendaftar ber-NIM dari jurusan mana pun.
+ * Fitur ajak teman sudah ditiadakan. Baris kategori "Tamu" yang terlanjur ada (NIM kosong, pengundang
+ * di kolom L, ID di kolom O) tetap bisa dibuka tiketnya dan di-check-in, tapi tamu baru tidak bisa ditambah.
  *
- * Token tiket pendaftar sekaligus menjadi kunci untuk mengelola teman dan kehadirannya.
+ * Token tiket pendaftar sekaligus menjadi kunci untuk mengubah kehadirannya.
  *
  * Script Properties:
  * - PANITIA_PIN (wajib): PIN halaman check-in.
- * - KUOTA_TAMU (opsional): batas total tamu. Kosong = tanpa batas, 0 = tamu ditutup.
  */
 
 const SHEET_NAME = 'Sheet1';
@@ -26,9 +25,6 @@ const COL = {
 };
 const HEADERS = { 8: 'Sumber', 9: 'Jurusan', 10: 'Kategori', 11: 'Pengundang (NIM)', 12: 'Asal', 13: 'Instansi', 14: 'ID Tamu' };
 const ASAL_TAMU = { telkom: 'Mahasiswa Telkom', kampus_lain: 'Mahasiswa kampus lain', umum: 'Umum' };
-const MAX_GUESTS_PER_REQUEST = 20;
-// Pendaftar utama selalu mahasiswa SIKC; isian jurusan dari form diabaikan.
-const JURUSAN_PENDAFTAR = 'D4 SISTEM INFORMASI KOTA CERDAS';
 
 function doPost(e) {
   try {
@@ -38,7 +34,6 @@ function doPost(e) {
     // Aksi publik: pendaftaran, cek tiket, dan pengelolaan oleh pemilik token.
     if (action === 'rsvp') return jsonResponse(handleRsvp_(data));
     if (action === 'lookup') return jsonResponse(handleLookup_(data));
-    if (action === 'guest_add') return jsonResponse(handleGuestAdd_(data));
     if (action === 'guest_remove') return jsonResponse(handleGuestRemove_(data));
     if (action === 'attendance') return jsonResponse(handleAttendance_(data));
 
@@ -51,7 +46,6 @@ function doPost(e) {
     if (action === 'list') return jsonResponse(handleList_());
     if (action === 'checkin') return jsonResponse(handleCheckIn_(data));
     if (action === 'walkin') return jsonResponse(handleWalkIn_(data));
-    if (action === 'walkin_guest') return jsonResponse(handleWalkInGuest_(data));
 
     return jsonResponse({ status: 'error', message: 'Aksi tidak dikenal' });
   } catch (err) {
@@ -78,15 +72,12 @@ function handleRsvp_(data) {
   const nim = normalizeCell_(data.nim);
   const nama = String(data.nama || '').replace(/\s+/g, ' ').trim();
   const angkatan = normalizeCell_(data.angkatan);
-  const jurusan = JURUSAN_PENDAFTAR;
+  const jurusan = normalizeJurusan_(data.jurusan);
   const kehadiran = normalizeCell_(data.kehadiran).toLowerCase();
 
   const invalid = validateParticipant_(nim, nama, angkatan, jurusan);
   if (invalid) return invalid;
   if (kehadiran !== 'hadir' && kehadiran !== 'tidak') return { status: 'error', message: 'Status kehadiran tidak valid' };
-
-  const guests = kehadiran === 'hadir' ? parseGuestList_(data.teman) : { list: [] };
-  if (guests.error) return { status: 'error', message: guests.error };
 
   return withLock_(function () {
     const sheet = getSheet_();
@@ -105,9 +96,7 @@ function handleRsvp_(data) {
     const token = Utilities.getUuid();
     sheet.appendRow(buildRow_({ nim: nim, nama: nama, angkatan: angkatan, kehadiran: kehadiran, pesan: data.pesan, token: token, jurusan: jurusan, kategori: 'Mahasiswa' }));
     if (kehadiran !== 'hadir') return { status: 'ok', result: 'declined', token: token };
-
-    const added = addGuests_(sheet, rows, nim, guests.list);
-    return { status: 'ok', result: 'registered', token: token, guestsAdded: added.added, guestsRejected: added.rejected };
+    return { status: 'ok', result: 'registered', token: token };
   });
 }
 
@@ -129,18 +118,6 @@ function handleLookup_(data) {
 }
 
 // ---------- PENGELOLAAN OLEH PEMILIK TOKEN ----------
-
-function handleGuestAdd_(data) {
-  const guests = parseGuestList_(data.teman);
-  if (guests.error) return { status: 'error', message: guests.error };
-  if (!guests.list.length) return { status: 'error', message: 'Isi data teman terlebih dahulu' };
-
-  return withHost_(data.token, function (sheet, rows, index, row) {
-    if (normalizeCell_(row[COL.KEHADIRAN]).toLowerCase() !== 'hadir') return { status: 'not_attending' };
-    const result = addGuests_(sheet, rows, normalizeCell_(row[COL.NIM]), guests.list);
-    return { status: 'ok', guestsAdded: result.added, guestsRejected: result.rejected };
-  });
-}
 
 function handleGuestRemove_(data) {
   const guestId = normalizeCell_(data.guestId);
@@ -181,29 +158,6 @@ function withHost_(token, callback) {
     if (index === -1 || isGuest_(rows[index])) return { status: 'not_found' };
     return callback(sheet, rows, index, rows[index]);
   });
-}
-
-/**
- * Menambah daftar teman untuk pendaftar. Nama yang sama dengan teman yang sudah ada dilewati.
- * Mengembalikan jumlah yang ditambahkan dan yang ditolak karena kuota total tamu penuh.
- */
-function addGuests_(sheet, rows, nim, list) {
-  const existing = {};
-  guestIndexes_(rows, nim).forEach(function (i) { existing[normalizeName_(rows[i][COL.NAMA])] = true; });
-  let active = countActiveGuests_(rows);
-  const kuota = guestQuota_();
-  let added = 0, rejected = 0;
-
-  list.forEach(function (guest) {
-    const key = normalizeName_(guest.nama);
-    if (existing[key]) return;
-    if (kuota !== null && active >= kuota) { rejected++; return; }
-    sheet.appendRow(buildRow_({ nama: guest.nama, kehadiran: 'hadir', token: Utilities.getUuid(), kategori: 'Tamu', pengundang: nim, asal: guest.asal, instansi: guest.instansi, guestId: newGuestId_() }));
-    existing[key] = true;
-    active++;
-    added++;
-  });
-  return { added: added, rejected: rejected };
 }
 
 // ---------- TIKET ----------
@@ -337,7 +291,7 @@ function handleWalkIn_(data) {
   const nim = normalizeCell_(data.nim);
   const nama = String(data.nama || '').replace(/\s+/g, ' ').trim();
   const angkatan = normalizeCell_(data.angkatan);
-  const jurusan = JURUSAN_PENDAFTAR;
+  const jurusan = normalizeJurusan_(data.jurusan);
 
   const invalid = validateParticipant_(nim, nama, angkatan, jurusan);
   if (invalid) return invalid;
@@ -367,44 +321,6 @@ function handleWalkIn_(data) {
   });
 }
 
-/** Panitia mendaftarkan tamu di tempat untuk mahasiswa yang sudah terdaftar, sekaligus check-in. */
-function handleWalkInGuest_(data) {
-  const host = normalizeCell_(data.pengundang);
-  if (!/^\d{5,20}$/.test(host)) return { status: 'error', message: 'NIM pengundang tidak valid' };
-  const guest = parseGuest_(data);
-  if (guest.error) return { status: 'error', message: guest.error };
-
-  return withLock_(function () {
-    const sheet = getSheet_();
-    const rows = sheet.getDataRange().getValues();
-    ensureHeaders_(sheet, rows);
-    const hostIndex = findRowIndex_(rows, COL.NIM, host);
-    if (hostIndex === -1) return { status: 'host_not_found' };
-
-    const hostRow = rows[hostIndex];
-    const hostNama = String(hostRow[COL.NAMA]);
-    if (normalizeCell_(hostRow[COL.KEHADIRAN]).toLowerCase() !== 'hadir') return { status: 'host_not_attending', pengundangNama: hostNama };
-
-    // Tamu dengan nama sama dari pengundang yang sama dianggap orang yang sama.
-    const sameIndex = guestIndexes_(rows, host).filter(function (i) {
-      return normalizeName_(rows[i][COL.NAMA]) === normalizeName_(guest.nama);
-    })[0];
-    if (sameIndex !== undefined) {
-      const g = rows[sameIndex];
-      if (g[COL.CHECKIN] === 'Hadir') return { status: 'already', nama: String(g[COL.NAMA]), pengundangNama: hostNama };
-      sheet.getRange(sameIndex + 1, COL.KEHADIRAN + 1).setValue('hadir');
-      sheet.getRange(sameIndex + 1, COL.CHECKIN + 1).setValue('Hadir');
-      return { status: 'ok', result: 'existing', nama: String(g[COL.NAMA]), id: normalizeCell_(g[COL.GUEST_ID]), kategori: 'Tamu', pengundangNama: hostNama };
-    }
-
-    const kuota = guestQuota_();
-    if (kuota !== null && countActiveGuests_(rows) >= kuota) return { status: 'quota_full' };
-    const guestId = newGuestId_();
-    sheet.appendRow(buildRow_({ nama: guest.nama, kehadiran: 'hadir', checkin: 'Hadir', token: Utilities.getUuid(), sumber: 'On The Spot', kategori: 'Tamu', pengundang: host, asal: guest.asal, instansi: guest.instansi, guestId: guestId }));
-    return { status: 'ok', result: 'new', nama: guest.nama, id: guestId, kategori: 'Tamu', pengundangNama: hostNama, asal: asalLabel_(guest.asal), instansi: guest.instansi, pengundang: host };
-  });
-}
-
 // ---------- BANTUAN ----------
 
 function validateParticipant_(nim, nama, angkatan, jurusan) {
@@ -415,59 +331,12 @@ function validateParticipant_(nim, nama, angkatan, jurusan) {
   return null;
 }
 
-/**
- * Data satu teman: cukup nama. Asal dan instansi opsional (tidak ditanyakan di form saat ini),
- * tetap diterima kalau dikirim supaya mudah diaktifkan lagi nanti.
- */
-function parseGuest_(value) {
-  const nama = String((value && value.nama) || '').replace(/\s+/g, ' ').trim();
-  const asalRaw = normalizeCell_(value && value.asal).toLowerCase();
-  const asal = ASAL_TAMU[asalRaw] ? asalRaw : '';
-  const instansi = String((value && value.instansi) || '').replace(/\s+/g, ' ').trim().slice(0, 100);
-  if (!nama || nama.length > 100) return { error: 'Nama teman wajib diisi' };
-  return { nama: nama, asal: asal, instansi: asal && asal !== 'telkom' ? instansi : '' };
-}
-
-/** Daftar teman (array, atau satu objek). Nama yang sama dalam satu kiriman hanya dihitung sekali. */
-function parseGuestList_(value) {
-  if (!value) return { list: [] };
-  const items = Array.isArray(value) ? value : [value];
-  if (items.length > MAX_GUESTS_PER_REQUEST) return { error: 'Terlalu banyak teman dalam satu kiriman' };
-  const list = [], seen = {};
-  for (let i = 0; i < items.length; i++) {
-    const guest = parseGuest_(items[i]);
-    if (guest.error) return { error: items.length > 1 ? guest.error + ' (teman ke-' + (i + 1) + ')' : guest.error };
-    const key = normalizeName_(guest.nama);
-    if (seen[key]) continue;
-    seen[key] = true;
-    list.push(guest);
-  }
-  return { list: list };
-}
-
-function guestQuota_() {
-  const raw = PropertiesService.getScriptProperties().getProperty('KUOTA_TAMU');
-  if (raw === null || String(raw).trim() === '') return null;
-  const kuota = parseInt(raw, 10);
-  return isNaN(kuota) ? null : kuota;
-}
-
-function countActiveGuests_(rows) {
-  return rows.filter(function (row) {
-    return isGuest_(row) && normalizeCell_(row[COL.KEHADIRAN]).toLowerCase() === 'hadir';
-  }).length;
-}
-
 function guestIndexes_(rows, hostNim) {
   const result = [];
   for (let i = 1; i < rows.length; i++) {
     if (isGuest_(rows[i]) && normalizeCell_(rows[i][COL.PENGUNDANG]) === hostNim) result.push(i);
   }
   return result;
-}
-
-function newGuestId_() {
-  return 'T' + Utilities.getUuid().replace(/-/g, '').slice(-10).toUpperCase();
 }
 
 /** Peserta lama mungkin belum punya token; dibuatkan saat dibutuhkan. */

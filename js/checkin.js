@@ -207,19 +207,31 @@ function startScanner() {
       submitCheckIn({ token: decodedText.trim() });
     },
     () => {}
-  ).catch((err) => {
+  ).then(() => {
+    // Panitia sudah pindah tab sebelum kamera selesai dibuka: langsung matikan lagi.
+    if (!scannerRunning) stopCamera(html5QrCode);
+  }).catch((err) => {
+    if (!scannerRunning) return;
     console.error('Kamera gagal:', err);
     scannerRunning = false;
     showCameraError(readerDiv);
   });
 }
 
+function stopCamera(scanner) {
+  try {
+    scanner.stop().then(() => {
+      document.getElementById('reader').innerHTML = '';
+    }).catch((e) => console.log(e));
+  } catch (e) {
+    // Kamera belum selesai dibuka; dimatikan oleh startScanner begitu siap.
+  }
+}
+
 function stopScanner() {
   if (!html5QrCode || !scannerRunning) return;
   scannerRunning = false;
-  html5QrCode.stop().then(() => {
-    document.getElementById('reader').innerHTML = '';
-  }).catch((e) => console.log(e));
+  stopCamera(html5QrCode);
 }
 
 function showCameraError(container) {
@@ -364,109 +376,6 @@ manualForm.addEventListener('submit', async (e) => {
   }
 });
 
-// --- DAFTAR MANUAL: TAMU (TEMAN) ---
-const guestForm = document.getElementById('guestForm');
-const guestHost = document.getElementById('guestHost');
-const guestHostInfo = document.getElementById('guestHostInfo');
-const guestNama = document.getElementById('guestNama');
-const guestError = document.getElementById('guestError');
-const guestSubmit = document.getElementById('guestSubmit');
-const modeButtons = document.querySelectorAll('#manualModes [data-mode]');
-let manualMode = 'mahasiswa';
-
-function setManualMode(mode) {
-  manualMode = mode;
-  manualForm.classList.toggle('hidden', mode !== 'mahasiswa');
-  guestForm.classList.toggle('hidden', mode !== 'tamu');
-  modeButtons.forEach((button) => {
-    const active = button.dataset.mode === mode;
-    button.className = `py-2 rounded-lg text-sm font-semibold transition-colors ${active ? 'bg-memoria-gold text-black' : 'text-gray-300 hover:text-white'}`;
-    button.setAttribute('aria-pressed', active ? 'true' : 'false');
-  });
-}
-modeButtons.forEach((button) => button.addEventListener('click', () => {
-  setManualMode(button.dataset.mode);
-  (manualMode === 'tamu' ? guestHost : manualNim).focus();
-}));
-setManualMode('mahasiswa');
-
-// Menampilkan nama pengundang begitu NIM-nya cocok dengan data peserta.
-function updateGuestHostInfo() {
-  const nim = guestHost.value.trim();
-  if (!NIM_PATTERN.test(nim)) {
-    guestHostInfo.textContent = '';
-    return;
-  }
-  const host = allData.find((d) => d.kategori !== 'Tamu' && d.nim === nim);
-  const guestCount = allData.filter((d) => d.kategori === 'Tamu' && d.pengundang === nim).length;
-  if (!host) {
-    guestHostInfo.className = 'text-xs text-yellow-300 mt-1.5 min-h-[1rem]';
-    guestHostInfo.textContent = 'NIM ini belum terdaftar. Daftarkan pengundangnya dulu di tab Mahasiswa.';
-  } else {
-    guestHostInfo.className = 'text-xs text-gray-300 mt-1.5 min-h-[1rem]';
-    guestHostInfo.textContent = guestCount ? `Pengundang: ${host.nama} · sudah mengajak ${guestCount} teman` : `Pengundang: ${host.nama}`;
-  }
-}
-
-guestHost.addEventListener('input', updateGuestHostInfo);
-
-guestForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-
-  const payload = {
-    action: 'walkin_guest',
-    pengundang: guestHost.value.trim(),
-    nama: guestNama.value.replace(/\s+/g, ' ').trim()
-  };
-
-  if (!NIM_PATTERN.test(payload.pengundang)) {
-    guestError.textContent = 'NIM pengundang harus berupa 5–20 angka.';
-    guestHost.focus();
-    return;
-  }
-  if (!payload.nama) {
-    guestError.textContent = 'Nama tamu wajib diisi.';
-    guestNama.focus();
-    return;
-  }
-
-  guestError.textContent = '';
-  guestSubmit.disabled = true;
-  isProcessing = true;
-  showOverlay('loading', 'Memproses...', '');
-
-  try {
-    const result = await callApi(payload);
-
-    if (result.status === 'ok') {
-      showOverlay('success', 'Berhasil!', `${result.nama} tercatat hadir · Tamu dari ${result.pengundangNama}`);
-      if (result.result === 'new') {
-        allData.push({ id: result.id, kategori: 'Tamu', nama: result.nama, nim: '', angkatan: '', jurusan: '', asal: result.asal, instansi: result.instansi, pengundang: result.pengundang, pengundangNama: result.pengundangNama, kehadiran: 'hadir', checkedIn: true });
-        updateTotals();
-      } else {
-        markCheckedIn(result.id);
-      }
-      guestForm.reset();
-      updateGuestHostInfo();
-    } else if (result.status === 'already') {
-      showOverlay('warning', 'Sudah Check-In', `${result.nama} · Tamu dari ${result.pengundangNama}`);
-    } else if (result.status === 'host_not_found') {
-      showOverlay('warning', 'Pengundang Belum Terdaftar', 'Daftarkan mahasiswa pengundangnya dulu di tab Mahasiswa.');
-    } else if (result.status === 'host_not_attending') {
-      showOverlay('warning', 'RSVP Pengundang Tidak Hadir', `${result.pengundangNama} tercatat tidak hadir. Daftarkan ulang pengundangnya di tab Mahasiswa terlebih dahulu.`);
-    } else if (result.status === 'quota_full') {
-      showOverlay('warning', 'Kuota Tamu Penuh', 'Tamu baru tidak bisa didaftarkan lagi.');
-    } else {
-      handleOtherResult(result);
-    }
-  } catch (err) {
-    console.error('Gagal daftar tamu', err);
-    showOverlay('error', 'Koneksi Gagal', 'Periksa internet, lalu coba lagi.');
-  } finally {
-    guestSubmit.disabled = false;
-  }
-});
-
 // --- OVERLAY HASIL ---
 const OVERLAY_STYLES = {
   loading: {
@@ -556,29 +465,12 @@ function createNotFound(keyword) {
       manualNim.value = '';
       manualNama.value = keyword;
     }
-    setManualMode('mahasiswa');
     switchTab('manual');
   });
 
   const actions = document.createElement('div');
   actions.className = 'flex flex-wrap justify-center gap-2';
   actions.append(button);
-
-  // Nama yang tidak ditemukan bisa juga didaftarkan sebagai tamu.
-  if (!/^\d+$/.test(keyword)) {
-    const guestButton = document.createElement('button');
-    guestButton.type = 'button';
-    guestButton.id = 'registerGuestFromSearchBtn';
-    guestButton.className = button.className;
-    guestButton.textContent = 'Daftarkan sebagai Tamu';
-    guestButton.addEventListener('click', () => {
-      guestNama.value = keyword;
-      setManualMode('tamu');
-      switchTab('manual');
-      guestHost.focus();
-    });
-    actions.append(guestButton);
-  }
 
   box.append(text, actions);
   return box;

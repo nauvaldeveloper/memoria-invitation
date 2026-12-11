@@ -13,7 +13,7 @@ User (Nauval, `nauval16`) ngobrol pakai Bahasa Indonesia santai; balas dengan ga
 - Palet warna tetap palet awal: emas `#d4af37`, velvet `#4a0404`, hitam `#0a0a0a` (palet lain pernah dicoba dan ditolak karena pucat).
 
 ## Stack
-- Situs statis di Vercel: https://memoria-invitation.vercel.app (repo `nauvaldeveloper/memoria-invitation`, branch `main`, deploy otomatis saat push).
+- Situs statis di Vercel: https://memoria.sikc.my.id (subdomain dari dosen, CNAME di Cloudflare DNS only; https://memoria-invitation.vercel.app tetap jalan) (repo `nauvaldeveloper/memoria-invitation`, branch `main`, deploy otomatis saat push).
 - Tailwind via CDN dengan `tailwind.config` inline di tiap HTML; font Cinzel, Playfair Display, Inter.
 - Library CDN: qrcodejs 1.0.0, jsPDF 2.5.1, html5-qrcode 2.3.8, xlsx 0.18.5 (dimuat saat export).
 - Backend: Google Apps Script (`apps-script/Code.gs`) + Google Sheets. Frontend memanggil `API_URL` di `js/config.js`.

@@ -185,7 +185,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       if (now >= eventStart) {
-        showStatus('Acara Sedang Berlangsung', 'Sampai jumpa di Gedung FIT, Telkom University!');
+        showStatus('Acara Sedang Berlangsung', 'Sampai jumpa di Aula FIT, Telkom University!');
         return;
       }
 

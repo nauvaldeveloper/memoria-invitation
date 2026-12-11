@@ -1,7 +1,7 @@
 # Memoria Invitation
 
 Web undangan **Memoria — Perayaan Perjalanan Hima SIKC** (Himpunan Mahasiswa Sistem Informasi Kota Cerdas, Telkom University).
-Jumat, 18 Desember 2026, 15.00–19.14 WIB (open gate 15.00, acara mulai 16.00), Gedung FIT Telkom University. Dress code: Formal (tanpa contoh kostum).
+Jumat, 18 Desember 2026, 17.25–20.40 WIB (open gate 17.25, acara mulai 18.25), Aula FIT Telkom University. Dress code: Formal (tanpa contoh kostum).
 User (Nauval, `nauval16`) ngobrol pakai Bahasa Indonesia santai; balas dengan gaya yang sama.
 
 ## Aturan kerja (wajib)
@@ -22,7 +22,7 @@ User (Nauval, `nauval16`) ngobrol pakai Bahasa Indonesia santai; balas dengan ga
 ## Halaman
 | File | Isi |
 |---|---|
-| `index.html` + `js/main.js`, `js/rsvp.js`, `js/event-actions.js`, `js/confetti.js` | Undangan: hero, about, rundown final 5 fase (15.00–19.14), dress code (Formal), Do's & Don'ts, galeri (4 foto + lightbox), RSVP (khusus mahasiswa, tanpa ajak teman), countdown, Maps/Kalender/Bagikan |
+| `index.html` + `js/main.js`, `js/rsvp.js`, `js/event-actions.js`, `js/confetti.js` | Undangan: hero, about, rundown final 6 fase (17.25–20.40), dress code (Formal), Do's & Don'ts, galeri (4 foto + lightbox), RSVP (khusus mahasiswa, tanpa ajak teman), countdown, Maps/Kalender/Bagikan |
 | `tiket.html` + `js/tiket.js` | Tiket QR via `?t=<token>`, unduh PDF/PNG, ubah kehadiran |
 | `cek-tiket.html` | Cari tiket pakai NIM + nama → redirect ke `tiket.html?t=` |
 | `checkin.html` + `js/checkin.js` | Panitia (login PIN): Scan QR, Cari Nama, Daftar Manual (mahasiswa saja), Peserta (filter + export xlsx) |

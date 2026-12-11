@@ -5,10 +5,10 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzs2UAu81YJbZRq9nAjT3DS
 const EVENT_INFO = {
   judul: 'Memoria - Perayaan Perjalanan Hima SIKC',
   tanggal: 'Jumat, 18 Desember 2026',
-  lokasi: 'Gedung FIT, Telkom University',
-  openGate: '15.00–16.00 WIB',
+  lokasi: 'Aula FIT, Telkom University',
+  openGate: '17.25–18.25 WIB',
   dressCode: 'Formal',
-  mulai: '2026-12-18T15:00:00+07:00',
-  selesai: '2026-12-18T19:14:00+07:00',
-  mapsQuery: 'Gedung FIT Telkom University'
+  mulai: '2026-12-18T17:25:00+07:00',
+  selesai: '2026-12-18T20:40:00+07:00',
+  mapsQuery: 'Aula FIT Telkom University'
 };

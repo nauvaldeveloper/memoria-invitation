@@ -9,6 +9,7 @@ User (Nauval, `nauval16`) ngobrol pakai Bahasa Indonesia santai; balas dengan ga
 - **PIN panitia tidak boleh ditulis di kode/dokumen.** PIN hanya ada di Script Properties Apps Script (`PANITIA_PIN`).
 - **Jangan menulis data ke Google Sheets asli** saat mengecek. Untuk cek backend live, pakai probe yang gagal aman (token palsu, NIM fiktif, PIN salah).
 - Jangan mengarang tanggal/jam/lokasi acara. Semua info acara ada di `js/config.js` (`EVENT_INFO`).
+- Kalau tanggal/venue berubah, **gambar pratinjau link WA juga harus dibuat ulang** (tulisannya menyatu di gambar, tidak ketemu lewat grep): `assets/og-image-v2.jpg`, 1200×630. Pakai nama file baru (v3, dst.) dan ganti di meta `index.html` + `tiket.html` supaya cache WA tidak menampilkan yang lama.
 - Konten resmi (rundown, Do's & Don'ts dari divisi keamanan) ditulis persis seperti yang diberikan user.
 - Palet warna tetap palet awal: emas `#d4af37`, velvet `#4a0404`, hitam `#0a0a0a` (palet lain pernah dicoba dan ditolak karena pucat).
 
